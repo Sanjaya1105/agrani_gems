@@ -3,23 +3,20 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        if (! User::where('email', 'admin@agranigems.com')->exists()) {
+            $admin = new User;
+            $admin->name = 'Store Admin';
+            $admin->email = 'admin@agranigems.com';
+            $admin->password = Hash::make('Admin@12345');
+            $admin->is_admin = true;
+            $admin->save();
+        }
     }
 }
