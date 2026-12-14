@@ -1,3 +1,90 @@
 @extends('layout')
 @section('title', $product->name.' | Agrani Gems')
-@section('content')<section class="wrap product-detail"><a class="back-collection" href="{{ route('products.index') }}">&larr; Back to collection</a><div class="detail-grid"><div class="detail-image">@if($product->image_url)<img src="{{ $product->image_url }}" alt="{{ $product->name }}">@else<span aria-hidden="true">&#10022;</span>@endif</div><div class="detail-copy"><p class="eyebrow">{{ $product->gem_type }}</p><h1>{{ $product->name }}</h1><p class="detail-price">LKR {{ number_format((float) $product->price, 2) }}</p><p class="detail-stock">{{ $product->stock > 0 ? 'Available - '.$product->stock.' in stock' : 'Currently unavailable' }}</p><div class="detail-description"><h2>About this gemstone</h2><p>{{ $product->description }}</p></div><a class="button button-dark" href="{{ route('contact') }}">Contact us about this gem</a></div></div></section>@endsection
+@section('content')
+<section class="wrap product-detail">
+    <a class="back-collection" href="{{ route('products.index') }}">&larr; Back to collection</a>
+    <div class="detail-grid">
+        <div class="detail-media">
+            <div class="detail-image">@if(!empty($product->images))<img id="featured-image" src="{{ asset('storage/'.$product->images[0]) }}" alt="{{ $product->name }} — image 1">@elseif($product->image_url)<img id="featured-image" src="{{ $product->image_url }}" alt="{{ $product->name }}">@else<span aria-hidden="true">&#10022;</span>@endif</div>
+            @if(count($product->images ?? []) > 1)
+                <div class="detail-thumbnails" aria-label="Product images">
+                    @foreach($product->images as $image)
+                        <a href="{{ asset('storage/'.$image) }}" class="detail-thumbnail{{ $loop->first ? ' is-active' : '' }}" aria-label="View image {{ $loop->iteration }} of {{ $product->name }}" @if($loop->first) aria-current="true" @endif><img src="{{ asset('storage/'.$image) }}" alt="" loading="lazy"></a>
+                    @endforeach
+                </div>
+                <p class="detail-media-hint">Select an image to view it in detail.</p>
+            @endif
+            @if($product->video_path)
+                <section class="detail-video" aria-labelledby="video-heading">
+                    <div class="detail-video-heading"><div><p class="detail-overline">A closer look</p><h2 id="video-heading">See it in motion</h2></div><span aria-hidden="true">&#9655;</span></div>
+                    <video controls preload="metadata" playsinline><source src="{{ asset('storage/'.$product->video_path) }}">Your browser does not support video.</video>
+                </section>
+            @endif
+        </div>
+        <div class="detail-copy">
+            <p class="eyebrow">{{ $product->gem_type }} <span class="detail-eyebrow-divider">/</span> Agrani Gems</p><h1>{{ $product->name }}</h1>
+            <p class="detail-price">LKR {{ number_format((float) $product->price, 2) }}</p>
+            <p class="detail-stock"><span class="detail-stock-dot{{ $product->stock < 1 ? ' is-unavailable' : '' }}" aria-hidden="true"></span>{{ $product->stock > 0 ? 'Available · '.$product->stock.' in stock' : 'Currently unavailable' }}</p>
+            <div class="detail-description"><h2>About this gemstone</h2><p>{{ $product->description }}</p></div>
+            @if(session('success'))<p class="success" role="status">{{ session('success') }}</p>@endif
+            @if($errors->any())<div class="detail-errors error" role="alert"><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
+            <div class="detail-purchase">
+            @if($product->selling_type === 'bidding' && $product->bidding_ends_at)
+                <p class="detail-overline">Bidding</p><h2>Make your bid</h2>
+                <p class="detail-purchase-note">Bidding ends {{ $product->bidding_ends_at->format('Y-m-d H:i') }} UTC</p>
+                <p id="countdown" class="detail-countdown" data-end="{{ $product->bidding_ends_at->toIso8601String() }}"></p>
+            @elseif($product->selling_type === 'offer')
+                <p class="detail-overline">Make it yours</p><h2>Send an offer</h2><p class="detail-purchase-note">Share your offer with us on WhatsApp.</p>
+            @endif
+            @if($product->stock > 0 && in_array($product->selling_type, ['bidding', 'offer']) && ($product->selling_type !== 'bidding' || ($product->bidding_ends_at && $product->bidding_ends_at->isFuture())))
+                <form id="inquiry-form" method="POST" action="{{ route('products.inquiry', $product) }}">@csrf
+                    <label for="amount">{{ $product->selling_type === 'bidding' ? 'Your bid' : 'Your offer' }} (LKR)</label>
+                    <input id="amount" name="amount" type="number" step="0.01" min="0.01" max="9999999999.99" value="{{ old('amount') }}" required>
+                    <button class="button button-dark" type="submit">Inquire on WhatsApp</button>
+                </form>
+            @elseif($product->selling_type === 'bidding' && $product->bidding_ends_at?->isPast())
+                <p>Bidding has ended.</p>
+            @elseif($product->selling_type === 'fixed' && $product->stock > 0)
+                <p class="detail-overline">Make it yours</p><h2>Place an order</h2><p class="detail-purchase-note">We will contact you to arrange payment.</p>
+                <form method="POST" action="{{ route('orders.store', $product) }}">@csrf
+                    <label for="customer_name">Name</label><input id="customer_name" name="customer_name" value="{{ old('customer_name') }}" required maxlength="255">
+                    <label for="email">Email</label><input id="email" type="email" name="email" value="{{ old('email') }}" required maxlength="255">
+                    <label for="phone">Phone</label><input id="phone" name="phone" value="{{ old('phone') }}" required maxlength="40">
+                    <label for="address">Address</label><textarea id="address" name="address" required maxlength="2000">{{ old('address') }}</textarea>
+                    <label for="quantity">Quantity</label><input id="quantity" name="quantity" type="number" min="1" max="{{ $product->stock }}" value="{{ old('quantity', 1) }}" required>
+                    <button class="button button-dark" type="submit">Place order</button>
+                </form>
+            @elseif($product->stock < 1)
+                <p class="detail-purchase-note">This gemstone is currently unavailable.</p>
+            @endif
+            </div>
+        </div>
+    </div>
+</section>
+<script>
+    const featuredImage = document.getElementById('featured-image');
+    document.querySelectorAll('.detail-thumbnail').forEach(thumbnail => {
+        thumbnail.addEventListener('click', event => {
+            if (!featuredImage || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            featuredImage.src = thumbnail.href;
+            featuredImage.alt = thumbnail.getAttribute('aria-label').replace('View ', '');
+            document.querySelectorAll('.detail-thumbnail').forEach(item => {
+                item.classList.remove('is-active');
+                item.removeAttribute('aria-current');
+            });
+            thumbnail.classList.add('is-active');
+            thumbnail.setAttribute('aria-current', 'true');
+        });
+    });
+    const countdown = document.getElementById('countdown');
+    if (countdown) {
+        const updateCountdown = () => {
+            const seconds = Math.max(0, Math.floor((Date.parse(countdown.dataset.end) - Date.now()) / 1000));
+            countdown.textContent = seconds ? `Time remaining: ${Math.floor(seconds / 86400)}d ${Math.floor(seconds % 86400 / 3600)}h ${Math.floor(seconds % 3600 / 60)}m ${seconds % 60}s` : 'Bidding has ended.';
+            if (!seconds) { const form = document.getElementById('inquiry-form'); if (form) form.hidden = true; }
+        };
+        updateCountdown(); setInterval(updateCountdown, 1000);
+    }
+</script>
+@endsection

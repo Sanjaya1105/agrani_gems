@@ -9,7 +9,7 @@
 </head>
 <body>
 <header class="header">
-    <a class="brand" href="{{ route('storefront') }}" aria-label="Agrani Gems home"><span class="brand-mark" aria-hidden="true">&#10023;</span><span>AGRANI <small>GEMS</small></span></a>
+    <a class="brand" href="{{ route('storefront') }}" aria-label="Agrani Gems home"><img class="header-logo" src="{{ asset('graphics/logo.png') }}" alt="" width="68" height="68"><span>AGRANI <small>GEMS</small></span></a>
     <nav class="site-nav" aria-label="Main navigation">
         <a href="{{ route('storefront') }}" @if(request()->routeIs('storefront')) aria-current="page" @endif>Home</a>
         <a href="{{ route('products.index') }}" @if(request()->routeIs('products.*')) aria-current="page" @endif>Collection</a>
@@ -19,5 +19,5 @@
     </nav>
 </header>
 <main>@yield('content')</main>
-<footer><div><a class="brand footer-brand" href="{{ route('storefront') }}"><span class="brand-mark" aria-hidden="true">&#10023;</span><span>AGRANI <small>GEMS</small></span></a><p>Natural beauty, chosen with care.</p></div><div class="footer-links"><a href="{{ route('products.index') }}">Collection</a><a href="{{ route('heritage') }}">Our heritage</a><a href="{{ route('contact') }}">Contact us</a></div><span>&copy; {{ date('Y') }} Agrani Gems</span></footer>
+<footer><div><a class="brand footer-brand" href="{{ route('storefront') }}"><img class="header-logo" src="{{ asset('graphics/logo.png') }}" alt="" width="68" height="68"><span>AGRANI <small>GEMS</small></span></a><p>Natural beauty, chosen with care.</p></div><div class="footer-links"><a href="{{ route('products.index') }}">Collection</a><a href="{{ route('heritage') }}">Our heritage</a><a href="{{ route('contact') }}">Contact us</a></div><span>&copy; {{ date('Y') }} Agrani Gems</span></footer>
 </body></html>

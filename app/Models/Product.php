@@ -11,10 +11,10 @@ class Product extends Model
     /** @use HasFactory<ProductFactory> */
     use HasFactory;
 
-    protected $fillable = ['name', 'gem_type', 'description', 'price', 'stock', 'image_url'];
+    protected $fillable = ['name', 'gem_type', 'category_id', 'description', 'price', 'stock', 'image_url', 'selling_type', 'bidding_ends_at', 'images', 'video_path'];
 
     protected function casts(): array
     {
-        return ['price' => 'decimal:2', 'stock' => 'integer'];
+        return ['price' => 'decimal:2', 'stock' => 'integer', 'images' => 'array', 'bidding_ends_at' => 'datetime'];
     }
 }

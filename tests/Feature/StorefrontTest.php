@@ -2,9 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class StorefrontTest extends TestCase
@@ -38,7 +41,9 @@ class StorefrontTest extends TestCase
     {
         $this->seed();
         $admin = User::where('email', 'admin@agranigems.com')->firstOrFail();
-        $this->actingAs($admin)->post('/admin/products', ['name' => 'Blue Sapphire', 'gem_type' => 'Sapphire', 'description' => 'A vivid blue gem.', 'price' => '1200.50', 'stock' => 2, 'image_url' => 'https://example.com/gem.jpg'])->assertRedirect(route('admin.index'));
+        Storage::fake('public');
+        $category = Category::factory()->create(['name' => 'Sapphire']);
+        $this->actingAs($admin)->post('/admin/products', ['name' => 'Blue Sapphire', 'category_id' => $category->id, 'description' => 'A vivid blue gem.', 'price' => '1200.50', 'stock' => 2, 'selling_type' => 'fixed', 'main_image' => UploadedFile::fake()->image('gem.jpg')])->assertRedirect(route('admin.products.create'))->assertSessionHasNoErrors();
         $this->assertDatabaseHas('products', ['name' => 'Blue Sapphire', 'stock' => 2]);
         $this->get('/')->assertOk()->assertSee('Blue Sapphire')->assertSee('1,200.50');
     }
@@ -47,7 +52,7 @@ class StorefrontTest extends TestCase
     {
         $this->seed();
         $admin = User::where('email', 'admin@agranigems.com')->firstOrFail();
-        $this->actingAs($admin)->post('/admin/products', ['price' => -1, 'stock' => -1, 'image_url' => 'javascript:alert(1)'])->assertSessionHasErrors(['name', 'gem_type', 'description', 'price', 'stock', 'image_url']);
+        $this->actingAs($admin)->post('/admin/products', ['price' => -1, 'stock' => -1])->assertSessionHasErrors(['name', 'category_id', 'description', 'price', 'stock', 'selling_type', 'main_image']);
         $this->assertDatabaseCount('products', 0);
     }
 
