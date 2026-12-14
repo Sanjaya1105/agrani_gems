@@ -23,7 +23,7 @@
         </div>
         <div class="detail-copy">
             <p class="eyebrow">{{ $product->gem_type }} <span class="detail-eyebrow-divider">/</span> Agrani Gems</p><h1>{{ $product->name }}</h1>
-            <p class="detail-price">LKR {{ number_format((float) $product->price, 2) }}</p>
+            <p class="detail-price">@if($product->selling_type === 'bidding')<span class="price-caption">Starting price</span>@endif LKR {{ number_format((float) $product->price, 2) }}</p>
             <p class="detail-stock"><span class="detail-stock-dot{{ $product->stock < 1 ? ' is-unavailable' : '' }}" aria-hidden="true"></span>{{ $product->stock > 0 ? 'Available · '.$product->stock.' in stock' : 'Currently unavailable' }}</p>
             <div class="detail-description"><h2>About this gemstone</h2><p>{{ $product->description }}</p></div>
             @if(session('success'))<p class="success" role="status">{{ session('success') }}</p>@endif
@@ -31,19 +31,31 @@
             <div class="detail-purchase">
             @if($product->selling_type === 'bidding' && $product->bidding_ends_at)
                 <p class="detail-overline">Bidding</p><h2>Make your bid</h2>
-                <p class="detail-purchase-note">Bidding ends {{ $product->bidding_ends_at->format('Y-m-d H:i') }} UTC</p>
-                <p id="countdown" class="detail-countdown" data-end="{{ $product->bidding_ends_at->toIso8601String() }}"></p>
+                <div id="countdown" class="bid-countdown" data-end="{{ $product->bidding_ends_at->toIso8601String() }}">
+                    <div class="bid-countdown-heading"><span class="bid-countdown-label">Bidding closes in</span><span class="bid-countdown-mark" aria-hidden="true">&#10022;</span></div>
+                    <div class="bid-countdown-grid" hidden aria-hidden="true">
+                        <div><strong data-unit="days">00</strong><span>Days</span></div>
+                        <div><strong data-unit="hours">00</strong><span>Hours</span></div>
+                        <div><strong data-unit="minutes">00</strong><span>Minutes</span></div>
+                        <div><strong data-unit="seconds">00</strong><span>Seconds</span></div>
+                    </div>
+                    <p class="bid-countdown-end">Ends {{ $product->bidding_ends_at->format('d M Y, H:i') }} Sri Lanka time</p>
+                    <p class="bid-countdown-status" role="status">{{ $product->bidding_ends_at->isPast() ? 'Bidding has ended.' : '' }}</p>
+                </div>
             @elseif($product->selling_type === 'offer')
                 <p class="detail-overline">Make it yours</p><h2>Send an offer</h2><p class="detail-purchase-note">Share your offer with us on WhatsApp.</p>
             @endif
             @if($product->stock > 0 && in_array($product->selling_type, ['bidding', 'offer']) && ($product->selling_type !== 'bidding' || ($product->bidding_ends_at && $product->bidding_ends_at->isFuture())))
                 <form id="inquiry-form" method="POST" action="{{ route('products.inquiry', $product) }}">@csrf
-                    <label for="amount">{{ $product->selling_type === 'bidding' ? 'Your bid' : 'Your offer' }} (LKR)</label>
+                    @if($product->selling_type === 'bidding')
+                        <label for="currency">Bid currency</label>
+                        <select id="currency" name="currency" required><option value="LKR" @selected(old('currency', 'LKR') === 'LKR')>LKR – Sri Lankan rupees</option><option value="USD" @selected(old('currency') === 'USD')>USD – US dollars</option></select>
+                        <p class="detail-purchase-note">The starting price above is shown in LKR. Enter your bid in your selected currency.</p>
+                    @endif
+                    <label for="amount">{{ $product->selling_type === 'bidding' ? 'Your bid' : 'Your offer (LKR)' }}</label>
                     <input id="amount" name="amount" type="number" step="0.01" min="0.01" max="9999999999.99" value="{{ old('amount') }}" required>
                     <button class="button button-dark" type="submit">Inquire on WhatsApp</button>
                 </form>
-            @elseif($product->selling_type === 'bidding' && $product->bidding_ends_at?->isPast())
-                <p>Bidding has ended.</p>
             @elseif($product->selling_type === 'fixed' && $product->stock > 0)
                 <p class="detail-overline">Make it yours</p><h2>Place an order</h2><p class="detail-purchase-note">We will contact you to arrange payment.</p>
                 <form method="POST" action="{{ route('orders.store', $product) }}">@csrf
@@ -79,12 +91,30 @@
     });
     const countdown = document.getElementById('countdown');
     if (countdown) {
+        const deadline = Date.parse(countdown.dataset.end);
+        const grid = countdown.querySelector('.bid-countdown-grid');
+        const status = countdown.querySelector('.bid-countdown-status');
+        let timer;
         const updateCountdown = () => {
-            const seconds = Math.max(0, Math.floor((Date.parse(countdown.dataset.end) - Date.now()) / 1000));
-            countdown.textContent = seconds ? `Time remaining: ${Math.floor(seconds / 86400)}d ${Math.floor(seconds % 86400 / 3600)}h ${Math.floor(seconds % 3600 / 60)}m ${seconds % 60}s` : 'Bidding has ended.';
-            if (!seconds) { const form = document.getElementById('inquiry-form'); if (form) form.hidden = true; }
+            const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+            if (!seconds) {
+                grid.hidden = true;
+                status.textContent = 'Bidding has ended.';
+                countdown.classList.add('is-ended');
+                const form = document.getElementById('inquiry-form');
+                if (form) form.hidden = true;
+                clearInterval(timer);
+                return;
+            }
+            const units = { days: Math.floor(seconds / 86400), hours: Math.floor(seconds % 86400 / 3600), minutes: Math.floor(seconds % 3600 / 60), seconds: seconds % 60 };
+            Object.entries(units).forEach(([unit, value]) => { grid.querySelector(`[data-unit="${unit}"]`).textContent = String(value).padStart(2, '0'); });
+            grid.hidden = false;
+            status.textContent = '';
         };
-        updateCountdown(); setInterval(updateCountdown, 1000);
+        if (Number.isFinite(deadline)) {
+            updateCountdown();
+            if (!countdown.classList.contains('is-ended')) timer = setInterval(updateCountdown, 1000);
+        }
     }
 </script>
 @endsection

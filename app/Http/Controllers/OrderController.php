@@ -6,6 +6,7 @@ use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class OrderController extends Controller
@@ -37,8 +38,12 @@ class OrderController extends Controller
         abort_unless(in_array($product->selling_type, ['bidding', 'offer'], true), 404);
         abort_if($product->selling_type === 'bidding' && (! $product->bidding_ends_at || $product->bidding_ends_at->isPast()), 410);
         abort_if($product->stock < 1, 410);
-        $data = $request->validate(['amount' => ['required', 'numeric', 'min:0.01', 'max:9999999999.99', 'decimal:0,2']]);
-        $message = 'Hello, I would like to '.($product->selling_type === 'bidding' ? 'bid' : 'make an offer').' of LKR '.$data['amount'].' for '.$product->name.'. '.route('products.show', $product);
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:9999999999.99', 'decimal:0,2'],
+            'currency' => $product->selling_type === 'bidding' ? ['required', Rule::in(['USD', 'LKR'])] : ['exclude'],
+        ]);
+        $currency = $product->selling_type === 'bidding' ? $data['currency'] : 'LKR';
+        $message = 'Hello, I would like to '.($product->selling_type === 'bidding' ? 'bid' : 'make an offer').' of '.$currency.' '.$data['amount'].' for '.$product->name.'. '.route('products.show', $product);
 
         return redirect()->away('https://wa.me/'.config('services.whatsapp.number').'?text='.rawurlencode($message));
     }

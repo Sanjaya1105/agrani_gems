@@ -1,0 +1,28 @@
+@extends('admin.layout')
+@section('admin-content')
+<section class="panel admin-section">
+    <h2>Edit product</h2>
+    <p>Update {{ $product->name }}. Existing media is kept unless you replace or remove it.</p>
+    <a class="underlined-link" href="{{ route('admin.products.index') }}">&larr; Back to products</a>
+    <form method="POST" action="{{ route('admin.products.update', $product) }}" enctype="multipart/form-data">
+        @csrf @method('PUT')
+        <label for="name">Product name</label><input id="name" name="name" value="{{ old('name', $product->name) }}" required maxlength="255">@error('name')<p class="error">{{ $message }}</p>@enderror
+        <label for="category_id">Gem type / category</label><select id="category_id" name="category_id" required><option value="">Select a category</option>@foreach($categories as $category)<option value="{{ $category->id }}" @selected(old('category_id', $product->category_id) == $category->id)>{{ $category->name }}</option>@endforeach</select>@error('category_id')<p class="error">{{ $message }}</p>@enderror
+        <label for="description">Description</label><textarea id="description" name="description" rows="4" required maxlength="5000">{{ old('description', $product->description) }}</textarea>@error('description')<p class="error">{{ $message }}</p>@enderror
+        <div class="form-row"><div><label for="price" id="price-label">{{ old('selling_type', $product->selling_type) === 'bidding' ? 'Starting price' : 'Price' }} (LKR)</label><input id="price" name="price" type="number" min="0" max="9999999999.99" step="0.01" value="{{ old('price', $product->price) }}" required>@error('price')<p class="error">{{ $message }}</p>@enderror</div><div><label for="stock">Stock quantity</label><input id="stock" name="stock" type="number" min="0" max="1000000" step="1" value="{{ old('stock', $product->stock) }}" required>@error('stock')<p class="error">{{ $message }}</p>@enderror</div></div>
+        <label for="selling_type">Selling type</label><select id="selling_type" name="selling_type" data-has-bidding-deadline="{{ $product->selling_type === 'bidding' && $product->bidding_ends_at ? 'true' : 'false' }}" required><option value="fixed" @selected(old('selling_type', $product->selling_type) === 'fixed')>Fixed price</option><option value="bidding" @selected(old('selling_type', $product->selling_type) === 'bidding')>Bidding inquiries</option><option value="offer" @selected(old('selling_type', $product->selling_type) === 'offer')>Accept offers</option></select>@error('selling_type')<p class="error">{{ $message }}</p>@enderror
+        <div id="bidding-duration"><label for="bidding_hours">Bidding duration (hours from saving)</label><input id="bidding_hours" name="bidding_hours" type="number" min="1" max="8760" value="{{ old('bidding_hours') }}">@if($product->bidding_ends_at)<p class="hint">Current deadline: {{ $product->bidding_ends_at->format('Y-m-d H:i') }} Sri Lanka time. Leave blank to keep it.</p>@endif @error('bidding_hours')<p class="error">{{ $message }}</p>@enderror</div>
+        @if(!empty($product->images))
+            <label>Current images</label><div class="image-previews">@foreach($product->images as $image)<div class="image-preview-card"><img class="existing-product-image" src="{{ asset('storage/'.$image) }}" alt="{{ $loop->first ? 'Main image' : 'Additional image '.$loop->index }}">@if($loop->first)<p>Main image</p>@else<label class="remove-media"><input type="checkbox" name="remove_images[]" value="{{ $loop->index }}" @checked(in_array((string) $loop->index, old('remove_images', [])))> Remove image</label>@endif</div>@endforeach</div>
+        @elseif($product->image_url)<p class="hint">This product has an existing main image.</p>@endif
+        @error('remove_images.*')<p class="error">{{ $message }}</p>@enderror
+        <label for="main_image">Replace main image <span class="optional">(optional)</span></label><input id="main_image" name="main_image" type="file" accept="image/jpeg,image/png,image/webp">@error('main_image')<p class="error">{{ $message }}</p>@enderror<p id="main-image-error" class="error" role="alert" hidden></p><div id="main-image-previews" class="image-previews"></div>
+        <label for="additional_images">Add additional images <span class="optional">(maximum five images total)</span></label><input id="additional_images" name="additional_images[]" type="file" accept="image/jpeg,image/png,image/webp" multiple>@error('additional_images')<p class="error">{{ $message }}</p>@enderror @error('additional_images.*')<p class="error">{{ $message }}</p>@enderror<p id="additional-images-error" class="error" role="alert" hidden></p><div id="additional-images-previews" class="image-previews"></div>
+        <p class="hint">New images can be zoomed in the preview. JPG, PNG or WebP up to 10 MB each.</p>
+        @if($product->video_path)<label>Current video</label><video class="existing-product-video" controls preload="metadata" src="{{ asset('storage/'.$product->video_path) }}"></video><label class="remove-media"><input type="checkbox" name="remove_video" value="1" @checked(old('remove_video'))> Remove current video</label>@endif
+        <label for="video">Replace video <span class="optional">(optional)</span></label><input id="video" name="video" type="file" accept="video/mp4,video/quicktime,video/webm">@error('video')<p class="error">{{ $message }}</p>@enderror<p class="hint">MP4, MOV or WebM up to 100 MB. A new video replaces the current one.</p>
+        <button class="button button-dark" type="submit">Save changes</button>
+    </form>
+</section>
+@include('admin.product-image-preview')
+@endsection

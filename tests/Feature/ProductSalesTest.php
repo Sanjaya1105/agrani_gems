@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -62,11 +63,46 @@ class ProductSalesTest extends TestCase
     public function test_whatsapp_inquiry_includes_product_and_rejects_expired_bids(): void
     {
         $product = Product::factory()->create(['selling_type' => 'bidding', 'bidding_ends_at' => now()->addHour()]);
-        $response = $this->post(route('products.inquiry', $product), ['amount' => '1000']);
+        $response = $this->post(route('products.inquiry', $product), ['amount' => '1000', 'currency' => 'LKR']);
         $response->assertRedirect();
         $this->assertStringContainsString('94769992646', $response->headers->get('Location'));
         $this->assertStringContainsString(rawurlencode(route('products.show', $product)), $response->headers->get('Location'));
         $product->update(['bidding_ends_at' => now()->subMinute()]);
-        $this->post(route('products.inquiry', $product), ['amount' => '1000'])->assertStatus(410);
+        $this->post(route('products.inquiry', $product), ['amount' => '1000', 'currency' => 'LKR'])->assertStatus(410);
+    }
+
+    public function test_bid_inquiry_uses_selected_currency_and_rejects_invalid_currencies(): void
+    {
+        $product = Product::factory()->create(['selling_type' => 'bidding', 'bidding_ends_at' => now()->addHour()]);
+
+        $this->get(route('products.show', $product))->assertOk()->assertSee('Bid currency')->assertSee('USD')->assertSee('LKR');
+        $response = $this->post(route('products.inquiry', $product), ['amount' => '1000.50', 'currency' => 'USD']);
+        $response->assertRedirect();
+        $this->assertStringContainsString(rawurlencode('bid of USD 1000.50'), $response->headers->get('Location'));
+        $response = $this->post(route('products.inquiry', $product), ['amount' => '1000', 'currency' => 'LKR']);
+        $this->assertStringContainsString(rawurlencode('bid of LKR 1000'), $response->headers->get('Location'));
+        $this->post(route('products.inquiry', $product), ['amount' => '1000'])->assertSessionHasErrors('currency');
+        $this->post(route('products.inquiry', $product), ['amount' => '1000', 'currency' => 'EUR'])->assertSessionHasErrors('currency');
+    }
+
+    public function test_offer_inquiry_remains_in_lkr(): void
+    {
+        $product = Product::factory()->create(['selling_type' => 'offer']);
+        $response = $this->post(route('products.inquiry', $product), ['amount' => '500', 'currency' => 'USD']);
+
+        $response->assertRedirect();
+        $this->assertStringContainsString(rawurlencode('offer of LKR 500'), $response->headers->get('Location'));
+    }
+
+    public function test_existing_bidding_deadline_is_converted_to_sri_lanka_time(): void
+    {
+        $product = Product::factory()->create(['selling_type' => 'bidding']);
+        DB::table('products')->where('id', $product->id)->update(['bidding_ends_at' => '2026-12-15 12:00:00']);
+        $migration = require database_path('migrations/2026_12_14_154417_convert_existing_bidding_deadlines_to_sri_lanka_time.php');
+
+        $migration->up();
+
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'bidding_ends_at' => '2026-12-15 17:30:00']);
+        $this->get(route('products.show', $product))->assertOk()->assertSee('15 Dec 2026, 17:30 Sri Lanka time')->assertSee('2026-12-15T17:30:00+05:30');
     }
 }
