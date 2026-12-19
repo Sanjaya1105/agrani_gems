@@ -6,7 +6,7 @@
     <link rel="icon" type="image/png" href="{{ asset('graphics/logo.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/store.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/store.css') }}?v={{ substr(hash_file('sha256', public_path('css/store.css')), 0, 12) }}">
 </head>
 <body>
 <header class="header">
