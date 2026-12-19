@@ -14,7 +14,20 @@
                 </div>
                 <p class="detail-media-hint">Select an image to view it in detail.</p>
             @endif
-            @if($product->video_path)
+            @if($product->certificate_path)
+                <section class="detail-certificate" aria-labelledby="certificate-heading">
+                    <p class="detail-overline">Gemstone documentation</p><h2 id="certificate-heading">Certificate</h2>
+                    @if(\Illuminate\Support\Str::endsWith(strtolower($product->certificate_path), ['.jpg', '.jpeg', '.png', '.webp']))
+                        <a href="{{ asset('storage/'.$product->certificate_path) }}" target="_blank" rel="noopener noreferrer"><img src="{{ asset('storage/'.$product->certificate_path) }}" alt="Certificate for {{ $product->name }}" loading="lazy"></a>
+                    @else
+                        <p>The certificate is available as a PDF document.</p>
+                    @endif
+                    <a class="underlined-link" href="{{ asset('storage/'.$product->certificate_path) }}" target="_blank" rel="noopener noreferrer">View certificate &rarr;</a>
+                </section>
+            @endif
+            @if($product->video_url)
+                <div class="detail-video"><p class="detail-overline">A closer look</p><a class="button button-dark" href="{{ $product->video_url }}" target="_blank" rel="noopener noreferrer">&#9655; Play video</a></div>
+            @elseif($product->video_path)
                 <section class="detail-video" aria-labelledby="video-heading">
                     <div class="detail-video-heading"><div><p class="detail-overline">A closer look</p><h2 id="video-heading">See it in motion</h2></div><span aria-hidden="true">&#9655;</span></div>
                     <video controls preload="metadata" playsinline><source src="{{ asset('storage/'.$product->video_path) }}">Your browser does not support video.</video>
@@ -23,6 +36,7 @@
         </div>
         <div class="detail-copy">
             <p class="eyebrow">{{ $product->gem_type }} <span class="detail-eyebrow-divider">/</span> Agrani Gems</p><h1>{{ $product->name }}</h1>
+            @if($product->product_code || $product->subcategory || $product->weight_carats)<dl class="gem-details">@if($product->product_code)<div><dt>Product code</dt><dd>{{ $product->product_code }}</dd></div>@endif @if($product->subcategory)<div><dt>Subcategory</dt><dd>{{ $product->subcategory }}</dd></div>@endif @if($product->weight_carats)<div><dt>Weight</dt><dd>{{ $product->weight_carats }} ct</dd></div>@endif</dl>@endif
             <p class="detail-price">@if($product->selling_type === 'bidding')<span class="price-caption">Starting price</span>@endif LKR {{ number_format((float) $product->price, 2) }}</p>
             <p class="detail-stock"><span class="detail-stock-dot{{ $product->stock < 1 ? ' is-unavailable' : '' }}" aria-hidden="true"></span>{{ $product->stock > 0 ? 'Available · '.$product->stock.' in stock' : 'Currently unavailable' }}</p>
             <div class="detail-description"><h2>About this gemstone</h2><p>{{ $product->description }}</p></div>

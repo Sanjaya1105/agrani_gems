@@ -62,6 +62,19 @@ class ProductManagementTest extends TestCase
         $this->assertCount(5, $product->fresh()->images);
     }
 
+    public function test_oversized_video_cannot_replace_existing_product_video(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('products/old.mp4', 'video');
+        $category = Category::factory()->create();
+        $product = Product::factory()->create(['video_path' => 'products/old.mp4']);
+        $data = ['name' => 'Gem', 'category_id' => $category->id, 'description' => 'Gem', 'price' => 100, 'stock' => 1, 'selling_type' => 'fixed', 'video' => UploadedFile::fake()->create('large.mp4', 10241, 'video/mp4')];
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))->put(route('admin.products.update', $product), $data)->assertSessionHasErrors('video');
+        $this->assertSame('products/old.mp4', $product->fresh()->video_path);
+        Storage::disk('public')->assertExists('products/old.mp4');
+    }
+
     public function test_admin_can_delete_product_without_orders_and_its_media(): void
     {
         Storage::fake('public');

@@ -14,6 +14,15 @@
         { input: document.getElementById('additional_images'), list: document.getElementById('additional-images-previews'), error: document.getElementById('additional-images-error'), maximum: 4, images: [], version: 0 },
     ];
     const productForm = imageGroups[0].input.form;
+    const videoInput = document.getElementById('video');
+    const videoError = document.getElementById('video-size-error');
+    videoInput?.addEventListener('change', () => {
+        const oversized = videoInput.files.length && videoInput.files[0].size > 10 * 1024 * 1024;
+        const message = oversized ? 'The video must be 10 MB or smaller. Please choose a smaller video.' : '';
+        videoInput.setCustomValidity(message);
+        videoError.textContent = message;
+        videoError.hidden = !message;
+    });
     const submitButton = productForm.querySelector('button[type="submit"]');
     let readyToSubmit = false;
 

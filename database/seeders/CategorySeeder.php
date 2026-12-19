@@ -12,7 +12,7 @@ class CategorySeeder extends Seeder
      */
     public function run(): void
     {
-        foreach (['Sapphire', 'Ruby', 'Emerald'] as $name) {
+        foreach (['Sapphire', 'Spinel', 'Garnet', 'Zircon', 'Tourmaline'] as $name) {
             Category::firstOrCreate(['name' => $name]);
         }
     }

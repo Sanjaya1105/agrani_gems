@@ -101,6 +101,11 @@ class AdminController extends Controller
     {
         abort_unless($request->user()->is_admin, 403);
         $data = $request->validate([
+            'product_code' => ['nullable', 'string', 'max:255'],
+            'subcategory' => ['nullable', 'string', 'max:255'],
+            'weight_carats' => ['nullable', 'numeric', 'gt:0', 'max:9999999.999', 'decimal:0,3'],
+            'certificate' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240'],
+            'video_url' => ['nullable', 'string', 'max:2048', 'url:https', 'regex:~\Ahttps://drive\.google\.com/~i'],
             'name' => ['required', 'string', 'max:255'],
             'category_id' => ['required', 'exists:categories,id'],
             'description' => ['required', 'string', 'max:5000'],
@@ -113,7 +118,7 @@ class AdminController extends Controller
             'additional_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'remove_images' => ['nullable', 'array'],
             'remove_images.*' => ['integer', 'distinct', Rule::in(array_keys(array_slice($product->images ?? [], 1, null, true)))],
-            'video' => ['nullable', 'file', 'mimes:mp4,mov,webm', 'max:102400'],
+            'video' => ['nullable', 'file', 'mimes:mp4,mov,webm', 'max:10240'],
             'remove_video' => ['nullable', 'boolean'],
         ]);
 
@@ -141,6 +146,17 @@ class AdminController extends Controller
 
         $newFiles = [];
         try {
+            if ($request->hasFile('certificate')) {
+                $path = $request->file('certificate')->store('certificates', 'public');
+                if ($path === false) {
+                    throw new \RuntimeException('Could not store the certificate.');
+                }
+                $newFiles[] = $path;
+                $data['certificate_path'] = $path;
+                if ($product->certificate_path) {
+                    $removedFiles[] = $product->certificate_path;
+                }
+            }
             if ($request->hasFile('main_image')) {
                 $image = $request->file('main_image');
                 $path = $image->storeAs('products', Str::slug($data['name']).'-'.now()->format('YmdHis').'-'.Str::uuid().'.'.$image->extension(), 'public');
@@ -179,7 +195,7 @@ class AdminController extends Controller
             $data['gem_type'] = Category::findOrFail($data['category_id'])->name;
             $data['images'] = $keptImages;
             $data['bidding_ends_at'] = $data['selling_type'] !== 'bidding' ? null : (! empty($data['bidding_hours']) ? now()->addHours((int) $data['bidding_hours']) : $product->bidding_ends_at);
-            unset($data['bidding_hours'], $data['main_image'], $data['additional_images'], $data['remove_images'], $data['video'], $data['remove_video']);
+            unset($data['bidding_hours'], $data['main_image'], $data['additional_images'], $data['remove_images'], $data['video'], $data['remove_video'], $data['certificate']);
             $product->update($data);
         } catch (\Throwable $exception) {
             Storage::disk('public')->delete($newFiles);
@@ -205,7 +221,7 @@ class AdminController extends Controller
         if (! $deleted) {
             return redirect()->route('admin.products.index')->withErrors(['product' => 'This product has orders and cannot be deleted.']);
         }
-        Storage::disk('public')->delete([...($product->images ?? []), ...($product->video_path ? [$product->video_path] : [])]);
+        Storage::disk('public')->delete([...($product->images ?? []), ...($product->video_path ? [$product->video_path] : []), ...($product->certificate_path ? [$product->certificate_path] : [])]);
 
         return redirect()->route('admin.products.index')->with('success', 'Product deleted.');
     }
@@ -252,6 +268,11 @@ class AdminController extends Controller
     {
         abort_unless($request->user()->is_admin, 403);
         $data = $request->validate([
+            'product_code' => ['nullable', 'string', 'max:255'],
+            'subcategory' => ['nullable', 'string', 'max:255'],
+            'weight_carats' => ['nullable', 'numeric', 'gt:0', 'max:9999999.999', 'decimal:0,3'],
+            'certificate' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240'],
+            'video_url' => ['nullable', 'string', 'max:2048', 'url:https', 'regex:~\Ahttps://drive\.google\.com/~i'],
             'name' => ['required', 'string', 'max:255'],
             'category_id' => ['required', 'exists:categories,id'],
             'description' => ['required', 'string', 'max:5000'],
@@ -262,18 +283,32 @@ class AdminController extends Controller
             'main_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'additional_images' => ['nullable', 'array', 'max:4'],
             'additional_images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
-            'video' => ['nullable', 'file', 'mimes:mp4,mov,webm', 'max:102400'],
+            'video' => ['nullable', 'file', 'mimes:mp4,mov,webm', 'max:10240'],
         ]);
         $data['gem_type'] = Category::findOrFail($data['category_id'])->name;
         $data['bidding_ends_at'] = $data['selling_type'] === 'bidding' ? now()->addHours((int) $data['bidding_hours']) : null;
-        unset($data['bidding_hours'], $data['main_image'], $data['additional_images'], $data['video']);
+        unset($data['bidding_hours'], $data['main_image'], $data['additional_images'], $data['video'], $data['certificate']);
         $paths = [];
+        $imagePaths = [];
         try {
+            if ($request->hasFile('certificate')) {
+                $path = $request->file('certificate')->store('certificates', 'public');
+                if ($path === false) {
+                    throw new \RuntimeException('Could not store the certificate.');
+                }
+                $data['certificate_path'] = $path;
+                $paths[] = $path;
+            }
             foreach ([$request->file('main_image'), ...($request->file('additional_images') ?? [])] as $image) {
                 $filename = Str::slug($data['name']).'-'.now()->format('YmdHis').'-'.Str::uuid().'.'.$image->extension();
-                $paths[] = $image->storeAs('products', $filename, 'public');
+                $path = $image->storeAs('products', $filename, 'public');
+                if ($path === false) {
+                    throw new \RuntimeException('Could not store the product image.');
+                }
+                $paths[] = $path;
+                $imagePaths[] = $path;
             }
-            $data['images'] = $paths;
+            $data['images'] = $imagePaths;
             if ($request->hasFile('video')) {
                 $video = $request->file('video');
                 $filename = Str::slug($data['name']).'-'.now()->format('YmdHis').'-'.Str::uuid().'.'.$video->extension();

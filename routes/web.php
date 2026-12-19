@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PartnerInquiryController;
 use App\Models\Category;
 use App\Models\Product;
 use Illuminate\Http\Request;
@@ -44,6 +45,8 @@ Route::post('/products/{product}/inquiry', [OrderController::class, 'inquiry'])-
 Route::view('/about', 'about')->name('about');
 Route::view('/contact', 'contact')->name('contact');
 Route::view('/heritage', 'heritage')->name('heritage');
+Route::view('/be-a-partner', 'partner')->name('partner');
+Route::post('/be-a-partner', [PartnerInquiryController::class, 'store'])->middleware('throttle:10,1')->name('partner.store');
 Route::get('/slogin', [AdminController::class, 'loginForm'])->name('login');
 Route::post('/slogin', [AdminController::class, 'login'])->middleware('throttle:5,1')->name('login.submit');
 Route::get('/crt', [AdminController::class, 'registrationForm'])->name('admin.register');

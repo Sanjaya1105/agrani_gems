@@ -49,6 +49,27 @@ class ProductSalesTest extends TestCase
         $this->assertDatabaseMissing('products', ['name' => 'Ruby']);
     }
 
+    public function test_product_video_must_not_exceed_ten_megabytes(): void
+    {
+        Storage::fake('public');
+        $category = Category::factory()->create();
+        $data = ['name' => 'Ruby', 'category_id' => $category->id, 'description' => 'Red gem', 'price' => 500, 'stock' => 1, 'selling_type' => 'fixed', 'main_image' => UploadedFile::fake()->image('gem.jpg'), 'video' => UploadedFile::fake()->create('large.mp4', 10241, 'video/mp4')];
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))->post(route('admin.products.store'), $data)->assertSessionHasErrors('video');
+        $this->assertDatabaseMissing('products', ['name' => 'Ruby']);
+    }
+
+    public function test_product_video_can_be_ten_megabytes(): void
+    {
+        Storage::fake('public');
+        $category = Category::factory()->create();
+        $data = ['name' => 'Ruby', 'category_id' => $category->id, 'description' => 'Red gem', 'price' => 500, 'stock' => 1, 'selling_type' => 'fixed', 'main_image' => UploadedFile::fake()->image('gem.jpg'), 'video' => UploadedFile::fake()->create('gem.mp4', 10240, 'video/mp4')];
+
+        $this->actingAs(User::factory()->create(['is_admin' => true]))->post(route('admin.products.store'), $data)->assertSessionHasNoErrors();
+        $product = Product::where('name', 'Ruby')->firstOrFail();
+        Storage::disk('public')->assertExists($product->video_path);
+    }
+
     public function test_order_saves_customer_details_and_reduces_stock(): void
     {
         $product = Product::factory()->create(['stock' => 2, 'selling_type' => 'fixed']);
